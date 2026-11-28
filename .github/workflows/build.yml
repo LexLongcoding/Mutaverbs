@@ -1,0 +1,100 @@
+name: Build
+
+# Builds Mutaverbs for Windows and macOS on every push.
+# Pushing a tag like v1.0.0 also publishes a GitHub Release with the downloads.
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Mutaverbs_VST3 Mutaverbs_Standalone
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "dist/Mutaverbs-Windows"
+          New-Item -ItemType Directory -Force "$out/VST3", "$out/Standalone" | Out-Null
+          Copy-Item -Recurse build/Mutaverbs_artefacts/Release/VST3/Mutaverbs.vst3 "$out/VST3/"
+          Copy-Item build/Mutaverbs_artefacts/Release/Standalone/Mutaverbs.exe "$out/Standalone/"
+          Copy-Item MANUAL.md, README.md, LICENSE, THIRD_PARTY_NOTICES.md $out
+          Compress-Archive -Path "$out/*" -DestinationPath dist/Mutaverbs-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mutaverbs-Windows
+          path: dist/Mutaverbs-Windows.zip
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: DSP tests
+        run: |
+          clang++ -O2 -std=c++17 -ISource tests/dsp_test.cpp -o dsp_test
+          ./dsp_test
+
+      - name: Configure (universal - Apple Silicon + Intel)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4 --target Mutaverbs_VST3 Mutaverbs_AU Mutaverbs_Standalone
+
+      - name: Package
+        run: |
+          out=dist/Mutaverbs-macOS
+          mkdir -p "$out/VST3" "$out/AU" "$out/Standalone"
+          cp -R build/Mutaverbs_artefacts/Release/VST3/Mutaverbs.vst3 "$out/VST3/"
+          cp -R build/Mutaverbs_artefacts/Release/AU/Mutaverbs.component "$out/AU/"
+          cp -R build/Mutaverbs_artefacts/Release/Standalone/Mutaverbs.app "$out/Standalone/"
+          cp MANUAL.md README.md LICENSE THIRD_PARTY_NOTICES.md "$out/"
+          # ad-hoc sign so Apple Silicon will load it (still unsigned for Gatekeeper; see MANUAL)
+          codesign --force --deep -s - "$out/VST3/Mutaverbs.vst3" "$out/AU/Mutaverbs.component" "$out/Standalone/Mutaverbs.app"
+          (cd dist && ditto -c -k --keepParent Mutaverbs-macOS Mutaverbs-macOS.zip)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mutaverbs-macOS
+          path: dist/Mutaverbs-macOS.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ windows, macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Mutaverbs-Windows.zip
+            dist/Mutaverbs-macOS.zip
+          body: |
+            **Mutaverbs ${{ github.ref_name }}**: Beads / Clouds / Elements morphing reverb.
+
+            * **Windows:** unzip, copy `VST3/Mutaverbs.vst3` to `C:\Program Files\Common Files\VST3\`, rescan in your DAW.
+            * **macOS:** unzip, copy `Mutaverbs.vst3` to `~/Library/Audio/Plug-Ins/VST3/` and `Mutaverbs.component` to `~/Library/Audio/Plug-Ins/Components/`. The build is unsigned, so see MANUAL.md for the one-line Gatekeeper fix.
+
+            Full instructions are in **MANUAL.md**, inside the zip and in the repo.

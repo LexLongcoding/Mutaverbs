@@ -6,6 +6,9 @@ Mutable Instruments modules: **Beads**, **Clouds** and **Elements**. An endless
 
 ![UI](docs/mutaverbs_ui.png)
 
+**[Download the latest release](../../releases/latest)** (Windows & macOS), then read the
+**[User Manual](MANUAL.md)** for installation, controls, MIDI learn and patch ideas.
+
 ## The three reverbs
 
 All three use the Griesinger/Dattorro topology Emilie Gillet wrote for the

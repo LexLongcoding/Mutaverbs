@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
 
+# Windows: link the C++ runtime statically so the plugin runs on machines
+# without the Visual C++ Redistributable installed.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # ------------------------------------------------------------------------------
 # JUCE: use a local checkout if you have one (-DJUCE_PATH=/path/to/JUCE),
 # otherwise it is downloaded automatically.
