@@ -278,8 +278,14 @@ In the Mutaverbs wrapper window, open **settings (gear icon)** and set **MIDI �
 to a port number. In **Options → MIDI Settings**, give your controller the **same port number**.
 
 **Cubase / Nuendo**
-Create a MIDI track with your controller as input, and set its **output** to Mutaverbs
-(it appears as a MIDI destination when the plugin is loaded).
+Cubase sends an instrument track's MIDI only to the instrument, never to its insert effects,
+so Mutaverbs needs its own MIDI track, even when it's an insert on a synth track:
+1. **Project → Add Track → MIDI**.
+2. In the new track's Inspector set **Input Routing** to your controller (or All MIDI Inputs)
+   and **Output Routing** to **Mutaverbs** (listed as e.g. `Mutaverbs - Spire - Insert 1`).
+3. Turn on **monitoring** (speaker icon) on that MIDI track, or record-enable it.
+4. Move a knob: the status bar should show "last CC …".
+If Mutaverbs isn't in the Output Routing list, remove and re-insert it.
 
 **Logic Pro**
 Insert Mutaverbs as an **Audio FX** for normal use. For MIDI learn, load it on a software-instrument
