@@ -9,6 +9,11 @@ on:
     tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the builds to this existing release tag (e.g. v1.0.0). Leave empty to just build.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -44,7 +49,7 @@ jobs:
           path: dist/Mutaverbs-Windows.zip
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -77,7 +82,9 @@ jobs:
           path: dist/Mutaverbs-macOS.zip
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publish on a v* tag push, or on a manual run with a release_tag.
+    # Runs even if one platform failed, so a working build is still published.
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != '') && (needs.windows.result == 'success' || needs.macos.result == 'success') }}
     needs: [ windows, macos ]
     runs-on: ubuntu-latest
     steps:
@@ -88,11 +95,13 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          fail_on_unmatched_files: false
           files: |
             dist/Mutaverbs-Windows.zip
             dist/Mutaverbs-macOS.zip
           body: |
-            **Mutaverbs ${{ github.ref_name }}**: Beads / Clouds / Elements morphing reverb.
+            **Mutaverbs ${{ github.event.inputs.release_tag || github.ref_name }}**: Beads / Clouds / Elements morphing reverb.
 
             * **Windows:** unzip, copy `VST3/Mutaverbs.vst3` to `C:\Program Files\Common Files\VST3\`, rescan in your DAW.
             * **macOS:** unzip, copy `Mutaverbs.vst3` to `~/Library/Audio/Plug-Ins/VST3/` and `Mutaverbs.component` to `~/Library/Audio/Plug-Ins/Components/`. The build is unsigned, so see MANUAL.md for the one-line Gatekeeper fix.
